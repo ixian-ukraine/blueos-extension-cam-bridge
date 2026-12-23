@@ -10,8 +10,9 @@ import threading
 
 from .base import PROBE_TIMEOUT_S, CamError, Unreachable
 from .dahua import Dahua
+from .uniview import Uniview
 
-DRIVERS: list = [Dahua]
+DRIVERS: list = [Dahua, Uniview]
 
 
 def by_name(vendor: str, drivers=None) -> type:

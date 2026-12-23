@@ -1,0 +1,19 @@
+{
+  "Response": {
+    "ResponseURL": "/LAPI/V1.0/Channels/0/Image/IRCtrl",
+    "CreatedID": -1,
+    "ResponseCode": 0,
+    "SubResponseCode": 0,
+    "ResponseString": "Succeed",
+    "StatusCode": 0,
+    "StatusString": "Succeed",
+    "Data": {
+      "Enable": 0,
+      "Mode": 0,
+      "NearIrLed": 0,
+      "MiddleIrLed": 0,
+      "FarIrLed": 0,
+      "LaserAngle": 0
+    }
+  }
+}

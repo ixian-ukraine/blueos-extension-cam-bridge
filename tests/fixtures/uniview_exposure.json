@@ -1,0 +1,59 @@
+{
+  "Response": {
+    "ResponseURL": "/LAPI/V1.0/Channels/0/Image/Exposure",
+    "CreatedID": -1,
+    "ResponseCode": 0,
+    "SubResponseCode": 0,
+    "ResponseString": "Succeed",
+    "StatusCode": 0,
+    "StatusString": "Succeed",
+    "Data": {
+      "Mode": 1,
+      "ExpCompensate": 0,
+      "Iris": 160,
+      "Shutter": 100,
+      "Gain": 0,
+      "LinearAntiFlicker": 5,
+      "CustomExposure": {
+        "MinIris": 960,
+        "MaxIris": 160,
+        "FastShutter": 100000,
+        "SlowShutter": 30,
+        "MinGain": 0,
+        "MaxGain": 100
+      },
+      "SlowShutter": {
+        "Enable": 0,
+        "MaxSlowShutter": 12
+      },
+      "WDR": {
+        "Mode": 0,
+        "ExpRatio": 5,
+        "OnSense": 5,
+        "OffSense": 5,
+        "AntiFlicker": 0
+      },
+      "Metering": {
+        "Mode": 0,
+        "Area": {
+          "TopLeft": {
+            "X": 25,
+            "Y": 25
+          },
+          "BotRight": {
+            "X": 75,
+            "Y": 75
+          }
+        },
+        "RefBrightness": 50,
+        "HoldTime": 5
+      },
+      "DayNight": {
+        "Mode": 0,
+        "Sensitivity": 196613,
+        "Start": "00:00:00",
+        "End": "00:00:00"
+      }
+    }
+  }
+}

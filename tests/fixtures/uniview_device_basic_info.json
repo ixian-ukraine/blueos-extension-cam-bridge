@@ -1,0 +1,26 @@
+{
+  "Response": {
+    "ResponseURL": "/LAPI/V1.0/System/DeviceBasicInfo",
+    "CreatedID": -1,
+    "ResponseCode": 0,
+    "SubResponseCode": 0,
+    "ResponseString": "Succeed",
+    "StatusCode": 0,
+    "StatusString": "Succeed",
+    "Data": {
+      "Manufacturer": "UNIVIEW",
+      "DeviceModel": "IPC2124LB-AF28K-A2",
+      "DeviceConfig": "",
+      "SerialNumber": "210235UQ3TF25B000013",
+      "MAC": "88263f5b7eb2",
+      "FirmwareVersion": "DIPC-B6118.1.72.C00018.250811",
+      "HardewareID": "A",
+      "PCBVersion": "A",
+      "UbootVersion": "V3.1",
+      "CameraVersion": "",
+      "Address": "192.168.2.101",
+      "Netmask": "255.255.255.0",
+      "Gateway": "192.168.2.1"
+    }
+  }
+}

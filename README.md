@@ -8,8 +8,8 @@ camera's own API, and answers the page.
 
 - One address for every camera: `http://{host}:8765`, where `{host}` is whichever
   Pi address the page uses (Wi-Fi `192.168.2.2` or the VPN address).
-- Camera vendors: **Dahua** (RPC2). Each vendor is one driver; the bridge
-  recognises a camera's vendor by itself.
+- Camera vendors: **Dahua** (RPC2) and **Uniview** (LAPI). Each vendor is one
+  driver; the bridge recognises a camera's vendor by itself.
 - Camera logins can live on the Pi, so browsers don't need the passwords.
 - The bridge only contacts addresses inside `CAM_NETS`.
 
@@ -34,7 +34,7 @@ In BlueOS, the extension's **Edit → Custom settings**, `"Env"` list:
 |---|---|---|
 | `CAM_NETS` | `192.168.2.0/24` | Comma-separated subnets the bridge may contact |
 | `DAHUA_USER` / `DAHUA_PASS` | `admin` / empty | Login for Dahua cameras |
-| `UNIVIEW_USER` / `UNIVIEW_PASS` | `admin` / empty | Reserved for the Uniview driver (next release) |
+| `UNIVIEW_USER` / `UNIVIEW_PASS` | `admin` / empty | Login for Uniview cameras |
 | `BRIDGE_PORT` | `8765` | Port inside the container; keep it in step with the port binding |
 
 Set the password for every camera vendor on the UGV. When a vendor's password is
@@ -82,6 +82,12 @@ Answer:
 - Dahua extras: `profiles` (mode per profile), `table` (config used).
 - Dahua cameras run one illuminator at a time: switching a light on or to auto
   turns the others off.
+- Uniview cameras light IR only in night (black & white) mode, so the bridge
+  sets both Smart Illumination and Day/Night: `on` = Smart Illumination on and
+  Day/Night forced to B&W; `auto` = Smart Illumination on and Day/Night auto;
+  `off` = Smart Illumination off (a B&W forced by `on` returns to auto). A
+  Uniview camera whose Day/Night is forced to colour reads as `off`, because IR
+  cannot fire. Tested on IPC2124LB-AF28K-A2 (IR only, so `white` reads `none`).
 
 Errors are `{"ok": false, "error": "..."}` with status 400 (bad request), 403
 (camera outside `CAM_NETS`), 404, 502 (camera unreachable, unknown type, login

@@ -36,7 +36,7 @@ class HttpTest(unittest.TestCase):
         code, _, body = self.call('/health')
         h = json.loads(body)
         self.assertEqual(code, 200)
-        self.assertEqual((h['ok'], h['version'], h['vendors']), (True, 4, ['dahua']))
+        self.assertEqual((h['ok'], h['version'], h['vendors']), (True, 4, ['dahua', 'uniview']))
         self.assertEqual(h['creds_on_bridge'], {'dahua': False})
         self.assertEqual(h['cam_nets'], ['127.0.0.0/8'])
 
@@ -52,6 +52,7 @@ class HttpTest(unittest.TestCase):
         self.assertIn('CAMERA BRIDGE v4', page)
         self.assertIn('<select', page)
         self.assertIn('value="dahua"', page)
+        self.assertIn('value="uniview"', page)
 
     def test_options_preflight_cors(self):
         code, headers, _ = self.call('/light', 'OPTIONS')
