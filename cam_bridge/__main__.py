@@ -5,7 +5,8 @@ import os
 import sys
 
 from .drivers import DRIVERS
-from .server import API_VERSION, load_settings, make_server
+from .server import API_VERSION, make_server
+from .settings import load_settings
 
 
 def main(argv=None) -> int:

@@ -5,7 +5,8 @@ import urllib.error
 import urllib.request
 from ipaddress import ip_network
 
-from cam_bridge.server import Settings, make_server
+from cam_bridge.server import make_server
+from cam_bridge.settings import Settings
 from tests.fake_dahua import FakeDahua
 
 

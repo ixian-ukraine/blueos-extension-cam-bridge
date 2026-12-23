@@ -6,7 +6,6 @@ HTTP; the HTTP layer below only parses, routes and serialises.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import html
 import ipaddress
@@ -16,45 +15,17 @@ import socket
 import threading
 import time
 import urllib.parse
-from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Dict, List, Mapping, Tuple
+from typing import Tuple
 
 from .drivers import DRIVERS, Detector, by_name
 from .drivers.base import LIGHTS, MODES, CamError, LoginError
+from .settings import Settings
 
 API_VERSION = 4
 GUARD_HOLD_S = 60.0
 MAX_BODY = 65536
 MAX_DRAIN = 1 << 20  # read (and drop) at most this much of an oversized body
-
-
-@dataclass
-class Settings:
-    listen: str = '127.0.0.1'
-    port: int = 8765
-    cam_nets: List = field(default_factory=list)              # ipaddress networks; empty = any host
-    creds: Dict[str, Tuple[str, str]] = field(default_factory=dict)  # vendor -> (user, password)
-
-
-def load_settings(argv: list, env: Mapping) -> Settings:
-    ap = argparse.ArgumentParser(prog='python3 -m cam_bridge',
-                                 description='Camera light bridge for the UGV streams pages.')
-    ap.add_argument('--listen', default=env.get('BRIDGE_LISTEN', '127.0.0.1'),
-                    help='address to bind (0.0.0.0 to serve the network)')
-    ap.add_argument('--port', type=int, default=int(env.get('BRIDGE_PORT', '8765')))
-    ap.add_argument('--cam-nets', default=env.get('CAM_NETS', ''),
-                    help='comma-separated subnets the bridge may contact; empty = any host')
-    a = ap.parse_args(argv)
-    try:
-        nets = [ipaddress.ip_network(n.strip(), strict=False) for n in a.cam_nets.split(',') if n.strip()]
-    except ValueError as e:
-        ap.error(f'--cam-nets / CAM_NETS: {e}')
-    creds = {}
-    for d in DRIVERS:
-        v = d.vendor.upper()
-        creds[d.vendor] = (env.get(f'{v}_USER') or 'admin', env.get(f'{v}_PASS') or '')
-    return Settings(listen=a.listen, port=a.port, cam_nets=nets, creds=creds)
 
 
 def cam_allowed(host: str, nets: list) -> bool:
