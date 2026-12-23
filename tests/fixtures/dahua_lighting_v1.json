@@ -1,0 +1,21 @@
+[
+  [
+    {
+      "Mode": "Auto",
+      "Correction": 50,
+      "NearLight": [
+        {
+          "Angle": 0,
+          "Light": 0
+        }
+      ],
+      "MiddleLight": [
+        {
+          "Angle": 50,
+          "Light": 50
+        }
+      ],
+      "FarLight": []
+    }
+  ]
+]

@@ -1,0 +1,139 @@
+[
+  [
+    [
+      {
+        "LightType": "InfraredLight",
+        "Correction": 50,
+        "MiddleLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "WhiteLight",
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "AIMixLight",
+        "AIMixLightSwitchDelay": 60,
+        "AIMixLightObjFilterTypes": [
+          "Human"
+        ],
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      }
+    ],
+    [
+      {
+        "LightType": "InfraredLight",
+        "Correction": 50,
+        "MiddleLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "WhiteLight",
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "AIMixLight",
+        "AIMixLightSwitchDelay": 60,
+        "AIMixLightObjFilterTypes": [
+          "Human"
+        ],
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      }
+    ],
+    [
+      {
+        "LightType": "InfraredLight",
+        "Correction": 50,
+        "MiddleLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "WhiteLight",
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      },
+      {
+        "LightType": "AIMixLight",
+        "AIMixLightSwitchDelay": 60,
+        "AIMixLightObjFilterTypes": [
+          "Human"
+        ],
+        "Correction": 50,
+        "NearLight": [
+          {
+            "Angle": 50,
+            "Light": 50
+          }
+        ],
+        "Mode": "Off",
+        "PercentOfMaxBrightness": 100,
+        "Sensitive": 3
+      }
+    ]
+  ]
+]

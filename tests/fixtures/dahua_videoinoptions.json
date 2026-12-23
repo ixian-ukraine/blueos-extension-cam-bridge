@@ -1,0 +1,389 @@
+[
+  {
+    "DayNightColor": 1,
+    "WhiteBalance": "Auto",
+    "ColorTemperatureLevel": 100,
+    "Mirror": false,
+    "Flip": false,
+    "IrisAuto": false,
+    "SunriseHour": 5,
+    "SunriseMinute": 40,
+    "SunriseSecond": 0,
+    "SunsetHour": 17,
+    "SunsetMinute": 30,
+    "SunsetSecond": 0,
+    "InfraRed": false,
+    "GainRed": 35,
+    "GainBlue": 22,
+    "GainGreen": 50,
+    "ExposureValue1": 0,
+    "ExposureValue2": 40,
+    "Gain": 1,
+    "GainAuto": false,
+    "SignalFormat": "Inside",
+    "Rotate90": 0,
+    "ExternalSyncPhase": 0,
+    "ExternalSync": 0,
+    "DoubleExposure": 0,
+    "FocusMode": 0,
+    "DayNightSensitivity": 2,
+    "DayNightSwitchDelay": 6,
+    "AntiFlicker": 0,
+    "ExposureSpeed": 0,
+    "ExposureMode": 0,
+    "ExposureIris": 50,
+    "FlashMatchMode": {
+      "ExposureValue": 0,
+      "Gain": 1
+    },
+    "ExposureCompensation": 50,
+    "WhiteBalanceDatumRect": [
+      3096,
+      3096,
+      5096,
+      5096
+    ],
+    "PartWhiteBalanceRegions": [
+      [
+        3096
+      ],
+      [
+        3096
+      ],
+      [
+        5096
+      ],
+      [
+        5096
+      ]
+    ],
+    "PartWhiteBalanceWeight": 50,
+    "DigitalGain": 50,
+    "IrisAutoSensitivity": 50,
+    "InfraRedLevel": 0,
+    "SmartIRExposure": false,
+    "AutoSyncPhase": false,
+    "SyncPhaseRegion": [
+      3096,
+      3096,
+      5096,
+      5096
+    ],
+    "ExternalSyncPhaseShutter": [
+      {
+        "Shutter": 5,
+        "Phase": 200
+      }
+    ],
+    "GainMin": 0,
+    "GainMax": 50,
+    "Backlight": 0,
+    "GlareInhibition": 0,
+    "WideDynamicRangeMode": 0,
+    "WideDynamicRange": 0,
+    "BacklightRegion": [
+      3096,
+      3096,
+      5096,
+      5096
+    ],
+    "SwitchMode": 0,
+    "Profile": 0,
+    "AlarmDayNightColorMode": 0,
+    "Snapshot": {
+      "ColorTemperatureLevel": 100,
+      "ExposureSpeed": 0,
+      "ExposureValue1": 0,
+      "ExposureValue2": 40,
+      "Gain": 1,
+      "GainAuto": false,
+      "GainBlue": 22,
+      "GainGreen": 50,
+      "GainRed": 35,
+      "WhiteBalance": "Auto"
+    },
+    "DuskOptions": {
+      "ExternalSyncPhase": 125
+    },
+    "FlashControl": {
+      "Mode": 0,
+      "Pole": 0,
+      "PreValue": 40,
+      "Value": 0
+    },
+    "FocusRect": {
+      "Mode": 0,
+      "Pole": 0,
+      "PreValue": 8191,
+      "Value": 8191
+    },
+    "TemporaryConfigs": {
+      "AntiFlicker": 0,
+      "ExposureMode": 0,
+      "ExposureValue1": 0.1,
+      "ExposureValue2": 80,
+      "GainMax": 50,
+      "GainMin": 10
+    },
+    "BrightnessThreshold": 0,
+    "ReferenceLevel": 50,
+    "NightOptions": {
+      "DayNightColor": 1,
+      "WhiteBalance": "Auto",
+      "ColorTemperatureLevel": 100,
+      "Mirror": false,
+      "Flip": false,
+      "IrisAuto": false,
+      "SunriseHour": 5,
+      "SunriseMinute": 40,
+      "SunriseSecond": 0,
+      "SunsetHour": 17,
+      "SunsetMinute": 30,
+      "SunsetSecond": 0,
+      "InfraRed": false,
+      "GainRed": 35,
+      "GainBlue": 22,
+      "GainGreen": 50,
+      "ExposureValue1": 0,
+      "ExposureValue2": 40,
+      "Gain": 1,
+      "GainAuto": false,
+      "SignalFormat": "Inside",
+      "Rotate90": 0,
+      "ExternalSyncPhase": 0,
+      "ExternalSync": 0,
+      "DoubleExposure": 0,
+      "FocusMode": 0,
+      "DayNightSensitivity": 2,
+      "DayNightSwitchDelay": 6,
+      "AntiFlicker": 0,
+      "ExposureSpeed": 0,
+      "ExposureMode": 0,
+      "ExposureIris": 50,
+      "FlashMatchMode": {
+        "ExposureValue": 0,
+        "Gain": 1
+      },
+      "ExposureCompensation": 50,
+      "WhiteBalanceDatumRect": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "PartWhiteBalanceRegions": [
+        [
+          3096
+        ],
+        [
+          3096
+        ],
+        [
+          5096
+        ],
+        [
+          5096
+        ]
+      ],
+      "PartWhiteBalanceWeight": 50,
+      "DigitalGain": 50,
+      "IrisAutoSensitivity": 50,
+      "InfraRedLevel": 0,
+      "SmartIRExposure": false,
+      "AutoSyncPhase": false,
+      "SyncPhaseRegion": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "ExternalSyncPhaseShutter": [
+        {
+          "Shutter": 5,
+          "Phase": 200
+        }
+      ],
+      "GainMin": 0,
+      "GainMax": 50,
+      "Backlight": 0,
+      "GlareInhibition": 0,
+      "WideDynamicRangeMode": 0,
+      "WideDynamicRange": 0,
+      "BacklightRegion": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "SwitchMode": 0,
+      "Profile": 0,
+      "AlarmDayNightColorMode": 0,
+      "Snapshot": {
+        "ColorTemperatureLevel": 100,
+        "ExposureSpeed": 0,
+        "ExposureValue1": 0,
+        "ExposureValue2": 40,
+        "Gain": 1,
+        "GainAuto": false,
+        "GainBlue": 22,
+        "GainGreen": 50,
+        "GainRed": 35,
+        "WhiteBalance": "Auto"
+      },
+      "DuskOptions": {
+        "ExternalSyncPhase": 125
+      },
+      "FlashControl": {
+        "Mode": 0,
+        "Pole": 0,
+        "PreValue": 40,
+        "Value": 0
+      },
+      "FocusRect": {
+        "Mode": 0,
+        "Pole": 0,
+        "PreValue": 8191,
+        "Value": 8191
+      },
+      "TemporaryConfigs": {
+        "AntiFlicker": 0,
+        "ExposureMode": 0,
+        "ExposureValue1": 0.1,
+        "ExposureValue2": 80,
+        "GainMax": 50,
+        "GainMin": 10
+      },
+      "BrightnessThreshold": 0,
+      "ReferenceLevel": 50
+    },
+    "NormalOptions": {
+      "DayNightColor": 1,
+      "WhiteBalance": "Auto",
+      "ColorTemperatureLevel": 100,
+      "Mirror": false,
+      "Flip": false,
+      "IrisAuto": false,
+      "SunriseHour": 5,
+      "SunriseMinute": 40,
+      "SunriseSecond": 0,
+      "SunsetHour": 17,
+      "SunsetMinute": 30,
+      "SunsetSecond": 0,
+      "InfraRed": false,
+      "GainRed": 35,
+      "GainBlue": 22,
+      "GainGreen": 50,
+      "ExposureValue1": 0,
+      "ExposureValue2": 40,
+      "Gain": 1,
+      "GainAuto": false,
+      "SignalFormat": "Inside",
+      "Rotate90": 0,
+      "ExternalSyncPhase": 0,
+      "ExternalSync": 0,
+      "DoubleExposure": 0,
+      "FocusMode": 0,
+      "DayNightSensitivity": 2,
+      "DayNightSwitchDelay": 6,
+      "AntiFlicker": 0,
+      "ExposureSpeed": 0,
+      "ExposureMode": 0,
+      "ExposureIris": 50,
+      "FlashMatchMode": {
+        "ExposureValue": 0,
+        "Gain": 1
+      },
+      "ExposureCompensation": 50,
+      "WhiteBalanceDatumRect": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "PartWhiteBalanceRegions": [
+        [
+          3096
+        ],
+        [
+          3096
+        ],
+        [
+          5096
+        ],
+        [
+          5096
+        ]
+      ],
+      "PartWhiteBalanceWeight": 50,
+      "DigitalGain": 50,
+      "IrisAutoSensitivity": 50,
+      "InfraRedLevel": 0,
+      "SmartIRExposure": false,
+      "AutoSyncPhase": false,
+      "SyncPhaseRegion": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "ExternalSyncPhaseShutter": [
+        {
+          "Shutter": 5,
+          "Phase": 200
+        }
+      ],
+      "GainMin": 0,
+      "GainMax": 50,
+      "Backlight": 0,
+      "GlareInhibition": 0,
+      "WideDynamicRangeMode": 0,
+      "WideDynamicRange": 0,
+      "BacklightRegion": [
+        3096,
+        3096,
+        5096,
+        5096
+      ],
+      "SwitchMode": 0,
+      "Profile": 0,
+      "AlarmDayNightColorMode": 0,
+      "Snapshot": {
+        "ColorTemperatureLevel": 100,
+        "ExposureSpeed": 0,
+        "ExposureValue1": 0,
+        "ExposureValue2": 40,
+        "Gain": 1,
+        "GainAuto": false,
+        "GainBlue": 22,
+        "GainGreen": 50,
+        "GainRed": 35,
+        "WhiteBalance": "Auto"
+      },
+      "DuskOptions": {
+        "ExternalSyncPhase": 125
+      },
+      "FlashControl": {
+        "Mode": 0,
+        "Pole": 0,
+        "PreValue": 40,
+        "Value": 0
+      },
+      "FocusRect": {
+        "Mode": 0,
+        "Pole": 0,
+        "PreValue": 8191,
+        "Value": 8191
+      },
+      "TemporaryConfigs": {
+        "AntiFlicker": 0,
+        "ExposureMode": 0,
+        "ExposureValue1": 0.1,
+        "ExposureValue2": 80,
+        "GainMax": 50,
+        "GainMin": 10
+      },
+      "BrightnessThreshold": 0,
+      "ReferenceLevel": 50
+    }
+  }
+]

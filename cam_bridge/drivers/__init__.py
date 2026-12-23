@@ -9,8 +9,9 @@ from __future__ import annotations
 import threading
 
 from .base import PROBE_TIMEOUT_S, CamError
+from .dahua import Dahua
 
-DRIVERS: list = []
+DRIVERS: list = [Dahua]
 
 
 def by_name(vendor: str, drivers=None) -> type:
