@@ -108,7 +108,8 @@ set **Settings → Cameras → Bridge URL** to `http://127.0.0.1:8765`.
 
 1. Add `cam_bridge/drivers/<vendor>.py` with a `Driver` subclass
    (`cam_bridge/drivers/base.py` describes each method). `probe` must recognise
-   the camera without logging in and must never raise.
+   the camera without logging in: `True` for its API, `False` for any other
+   answer, `Unreachable` when nothing answered.
 2. Append the class to `DRIVERS` in `cam_bridge/drivers/__init__.py`. Its
    `<VENDOR>_USER` / `<VENDOR>_PASS` settings exist from then on.
 3. Add a fake camera under `tests/` built from exchanges captured on a real

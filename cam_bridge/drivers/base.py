@@ -22,12 +22,18 @@ class LoginError(CamError):
     """The camera rejected the credentials (or locked the account)."""
 
 
+class Unreachable(CamError):
+    """Nothing usable came back: connection refused, timed out, no route."""
+
+
 class Driver:
     vendor = ''
 
     @classmethod
     def probe(cls, base: str, timeout: float) -> bool:
-        """Unauthenticated fingerprint: True if the camera at `base` speaks this API."""
+        """Unauthenticated fingerprint: True if the camera at `base` speaks this API,
+        False if it answered in some other way. Raises Unreachable when it could not
+        be reached at all, so the page hears "not reachable", not "unknown type"."""
         raise NotImplementedError
 
     def __init__(self, base: str, user: str, password: str):

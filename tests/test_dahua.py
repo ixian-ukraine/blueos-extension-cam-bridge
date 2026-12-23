@@ -1,6 +1,6 @@
 import unittest
 
-from cam_bridge.drivers.base import LoginError
+from cam_bridge.drivers.base import CamError, LoginError, Unreachable
 from cam_bridge.drivers.dahua import Dahua
 from tests.fake_dahua import FakeDahua, HtmlServer, closed_port_base
 
@@ -14,8 +14,9 @@ class DahuaProbeTest(unittest.TestCase):
         with HtmlServer() as srv:
             self.assertFalse(Dahua.probe(srv.base, 3))
 
-    def test_probe_false_for_closed_port(self):
-        self.assertFalse(Dahua.probe(closed_port_base(), 3))
+    def test_probe_raises_unreachable_for_closed_port(self):
+        with self.assertRaisesRegex(Unreachable, 'not reachable'):
+            Dahua.probe(closed_port_base(), 3)
 
 
 class DahuaDriverTest(unittest.TestCase):
@@ -96,9 +97,16 @@ class DahuaVariantsTest(unittest.TestCase):
             r = d.read('ir')
         self.assertEqual((r['table'], r['mode']), ('Lighting', 'auto'))
 
-    def test_no_lighting_config_has_no_lights(self):
+    def test_no_lighting_config_is_an_error(self):
         with FakeDahua(lighting_v2=False, lighting_v1=False) as cam, Dahua(cam.base, 'admin', 'secret') as d:
-            self.assertEqual(d.lights(), [])
+            with self.assertRaisesRegex(CamError, 'no Lighting_V2 / Lighting config'):
+                d.lights()
+
+    def test_lighting_permission_error_is_reported(self):
+        with FakeDahua() as cam, Dahua(cam.base, 'admin', 'secret') as d:
+            cam.denied = {'Lighting_V2', 'Lighting'}
+            with self.assertRaisesRegex(CamError, 'No permission'):
+                d.lights()
 
 
 if __name__ == '__main__':

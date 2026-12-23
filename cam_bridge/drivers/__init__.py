@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 
-from .base import PROBE_TIMEOUT_S, CamError
+from .base import PROBE_TIMEOUT_S, CamError, Unreachable
 from .dahua import Dahua
 
 DRIVERS: list = [Dahua]
@@ -35,15 +35,20 @@ class Detector:
             hit = self._cache.get(base)
         if hit is not None:
             return hit
+        unreachable = None
         for d in self.drivers:  # outside the lock: probes are slow network calls
             try:
                 ok = d.probe(base, self.probe_timeout)
+            except Unreachable as e:
+                unreachable, ok = e, False
             except Exception:  # a probe that blows up just means "not this vendor"
                 ok = False
             if ok:
                 with self._lock:
                     self._cache[base] = d
                 return d
+        if unreachable is not None:
+            raise unreachable
         raise CamError('unknown camera type (no driver recognised it)')
 
     def forget(self, base: str) -> None:

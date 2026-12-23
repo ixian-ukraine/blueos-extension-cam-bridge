@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from typing import List, Optional
 
-from .base import TIMEOUT_S, CamError, Driver, LoginError
+from .base import TIMEOUT_S, CamError, Driver, LoginError, Unreachable
 
 MODE_TO_DAHUA = {'on': 'Manual', 'off': 'Off', 'auto': 'Auto'}
 DAHUA_TO_MODE = {v: k for k, v in MODE_TO_DAHUA.items()}
@@ -62,7 +62,11 @@ class Dahua(Driver):
             a = _post(base.rstrip('/') + '/RPC2_Login',
                       {'method': 'global.login', 'id': 1,
                        'params': {'userName': 'admin', 'password': '', 'clientType': 'Web3.0'}}, timeout)
-        except Exception:
+        except urllib.error.HTTPError:  # answered, just not RPC2
+            return False
+        except (urllib.error.URLError, OSError) as e:
+            raise Unreachable(f'camera not reachable: {getattr(e, "reason", e)}')
+        except Exception:  # non-JSON and the like: some other device
             return False
         return isinstance(a, dict) and isinstance((a.get('params') or {}).get('realm'), str)
 
@@ -81,7 +85,7 @@ class Dahua(Driver):
         except urllib.error.HTTPError as e:
             raise CamError(f'camera HTTP {e.code} on {path}')
         except (urllib.error.URLError, OSError) as e:
-            raise CamError(f'camera not reachable: {getattr(e, "reason", e)}')
+            raise Unreachable(f'camera not reachable: {getattr(e, "reason", e)}')
         except ValueError:
             raise CamError(f'camera sent a non-JSON answer on {path} (not a Dahua RPC2 device?)')
 
@@ -121,21 +125,25 @@ class Dahua(Driver):
         self.session = None
 
     def _get_lighting(self):
-        """(name, table) of Lighting_V2, else Lighting, else (None, None)."""
+        """(name, table) of Lighting_V2, else Lighting. Raises with the camera's own
+        message when neither can be read (no illuminator, no permission, ...);
+        Unreachable propagates as is."""
         if self._lighting is None:
-            self._lighting = (None, None)
+            why = 'no result'
             for n in ('Lighting_V2', 'Lighting'):
                 try:
                     self._lighting = (n, self._call('configManager.getConfig', {'name': n})['table'])
                     break
-                except (CamError, KeyError):
-                    continue
+                except Unreachable:
+                    raise
+                except (CamError, KeyError) as e:
+                    why = str(e)
+            else:
+                raise CamError(f'camera has no Lighting_V2 / Lighting config (no illuminator?): {why}')
         return self._lighting
 
     def lights(self) -> List[str]:
         name, table = self._get_lighting()
-        if table is None:
-            return []
         return [k for k, t in LIGHT_TYPES.items() if next(_entries(table, name, t), None) is not None]
 
     def _summary(self, name, table, light_type) -> dict:
@@ -146,8 +154,6 @@ class Dahua(Driver):
 
     def _require(self, light: str):
         name, table = self._get_lighting()
-        if table is None:
-            raise CamError('camera has no Lighting_V2 / Lighting config (no illuminator?)')
         light_type = LIGHT_TYPES[light]
         if next(_entries(table, name, light_type), None) is None:
             raise CamError(f'this camera has no {light} ({light_type} in {name})')

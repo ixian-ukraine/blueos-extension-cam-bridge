@@ -34,6 +34,7 @@ def ir_only(table):
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64  # parallel-request tests; default backlog is 5 before Python 3.13
 
 
 class _Base:
@@ -100,6 +101,7 @@ class FakeDahua(_Base):
         if lighting_v1:
             self.tables['Lighting'] = fixture('dahua_lighting_v1.json')
         self.calls = []          # (method, config name or None)
+        self.denied = set()      # config names answered with "No permission"
         self.lock = threading.Lock()
 
     def login(self, params):
@@ -117,6 +119,8 @@ class FakeDahua(_Base):
         name = params.get('name') if isinstance(params, dict) else None
         self.calls.append((method, name))
         if method == 'configManager.getConfig':
+            if name in self.denied:
+                return {'result': False, 'error': {'code': 268632075, 'message': 'No permission'}}
             if name in self.tables:
                 return {'result': True, 'params': {'table': copy.deepcopy(self.tables[name])}}
             return {'result': False, 'error': {'code': 268959743, 'message': 'Unknown error! error code was not set in service!'}}

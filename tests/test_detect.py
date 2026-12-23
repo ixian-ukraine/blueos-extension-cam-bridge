@@ -2,7 +2,7 @@ import threading
 import unittest
 
 from cam_bridge.drivers import Detector, by_name
-from cam_bridge.drivers.base import CamError, Driver
+from cam_bridge.drivers.base import CamError, Driver, Unreachable
 
 
 def stub(name, answer):
@@ -53,6 +53,19 @@ class DetectTest(unittest.TestCase):
 
     def test_probe_exception_counts_as_no_match(self):
         a, b = stub('a', OSError('boom')), stub('b', True)
+        self.assertIs(Detector([a, b]).detect('http://h'), b)
+
+    def test_unreachable_reported_when_nothing_matches(self):
+        a, b = stub('a', Unreachable('camera not reachable: refused')), stub('b', False)
+        d = Detector([a, b])
+        with self.assertRaisesRegex(CamError, 'not reachable: refused'):
+            d.detect('http://h')
+        with self.assertRaises(CamError):
+            d.detect('http://h')
+        self.assertEqual(a.calls, 2)  # not cached
+
+    def test_unreachable_then_match_wins(self):
+        a, b = stub('a', Unreachable('x')), stub('b', True)
         self.assertIs(Detector([a, b]).detect('http://h'), b)
 
     def test_by_name_unknown_raises_keyerror(self):

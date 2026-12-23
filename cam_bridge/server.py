@@ -308,8 +308,11 @@ class _Handler(BaseHTTPRequestHandler):
         self._json(code, body)
 
 
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64  # pages refresh every camera at once; default backlog is 5 on older Pythons
+
+
 def make_server(settings: Settings) -> ThreadingHTTPServer:
     handler = type('Handler', (_Handler,), {'settings': settings, 'detector': Detector(), 'guard': LoginGuard()})
-    srv = ThreadingHTTPServer((settings.listen, settings.port), handler)
-    srv.daemon_threads = True
-    return srv
+    return _Server((settings.listen, settings.port), handler)

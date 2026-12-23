@@ -1,3 +1,4 @@
+import socket
 import threading
 import time
 import unittest
@@ -117,7 +118,26 @@ class LightTest(unittest.TestCase):
         t0 = time.monotonic()
         code, body = self.light(cam=closed_port_base())
         self.assertEqual(code, 502)
+        self.assertIn('not reachable', body['error'])
         self.assertLess(time.monotonic() - t0, 3 * 1 + 1)
+
+    def test_silent_camera_times_out_as_unreachable(self):
+        s = socket.socket()
+        s.bind(('127.0.0.1', 0))
+        s.listen(8)  # connects, never answers
+        self.addCleanup(s.close)
+        self.detector = Detector(probe_timeout=0.3)
+        t0 = time.monotonic()
+        code, body = self.light(cam=f'http://127.0.0.1:{s.getsockname()[1]}')
+        self.assertEqual(code, 502)
+        self.assertIn('not reachable', body['error'])
+        self.assertLess(time.monotonic() - t0, 1.5)
+
+    def test_lighting_permission_error_is_502(self):
+        self.cam.denied = {'Lighting_V2', 'Lighting'}
+        code, body = self.light()
+        self.assertEqual(code, 502)
+        self.assertIn('No permission', body['error'])
 
     def test_named_vendor_skips_probe(self):
         with mock.patch.object(Dahua, 'probe') as probe:
