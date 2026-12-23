@@ -173,12 +173,19 @@ STATUS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="vi
 <style>body{margin:0;padding:24px;background:#000;color:#62ff7f;font:14px "IBM Plex Mono",ui-monospace,monospace}
 h1{font-size:16px;letter-spacing:.12em;margin:0 0 14px}td{padding:2px 14px 2px 0}.dim{color:#3ccf58}
 input,button,select{font:inherit;color:#62ff7f;background:#000;border:1px solid #2a8a40;padding:6px 10px}
-button{cursor:pointer}pre{white-space:pre-wrap;color:#c8ffd2}</style></head><body>
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}pre{white-space:pre-wrap;color:#c8ffd2}
+h2{font-size:14px;letter-spacing:.12em;margin:22px 0 8px}.warn{color:#ffcf40}label{color:#3ccf58}</style></head><body>
 <h1>CAMERA BRIDGE v%(version)s</h1>
 <table><tr><td class="dim">port</td><td>%(port)s</td></tr>
-<tr><td class="dim">cameras allowed</td><td>%(nets)s</td></tr>
-%(creds)s</table>
+<tr><td class="dim">vendors</td><td>%(vendor_names)s</td></tr></table>
 <p class="dim">Page setting: Settings &rarr; Cameras &rarr; Bridge URL = http://{host}:%(port)s</p>
+<section id="settings"><h2>SETTINGS</h2>
+<p class="warn" id="settings-note"></p>
+<table><tr><td class="dim">camera networks</td><td><input id="nets" size="36" placeholder="empty = any host" spellcheck="false"></td></tr>
+%(vendor_rows)s</table>
+<p><button id="save" onclick="save()">SAVE</button></p>
+<pre id="settings-out"></pre></section>
+<h2>TEST</h2>
 <p>Read a camera (read only, nothing is switched):<br>
 <input id="cam" size="28" value="http://192.168.2.101">
 <select id="vendor"><option value="">auto</option>%(vendors)s</select>
@@ -187,20 +194,43 @@ button{cursor:pointer}pre{white-space:pre-wrap;color:#c8ffd2}</style></head><bod
 <script>async function go(light){const o=document.getElementById('out');o.textContent='...';
 const body={cam:document.getElementById('cam').value,light};const v=document.getElementById('vendor').value;if(v)body.vendor=v;
 try{const r=await fetch('light',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-o.textContent=JSON.stringify(await r.json(),null,2);}catch(e){o.textContent=String(e);}}</script></body></html>"""
+o.textContent=JSON.stringify(await r.json(),null,2);}catch(e){o.textContent=String(e);}}
+const V=%(vendor_json)s,$=id=>document.getElementById(id),say=t=>{$('settings-out').textContent=t;};
+function fill(s){$('nets').value=s.cam_nets.join(', ');
+for(const v of V){const x=s.vendors[v];if(!x)continue;$('user-'+v).value=x.user;const p=$('pass-'+v),b=$('reveal-'+v);
+p.value='';p.type='password';p.placeholder=x.password_set?'stored \u2014 leave empty to keep':'not set';
+b.textContent='REVEAL';b.disabled=!x.password_set;$('clear-'+v).checked=false;}
+let n=s.persisted?'':'Not saved to disk (no settings file): changes last until the bridge restarts. ';
+if(s.load_error)n+='Settings file problem: '+s.load_error;$('settings-note').textContent=n;}
+async function loadSettings(){try{const r=await fetch('api/settings',{cache:'no-store'});fill(await r.json());}catch(e){say(String(e));}}
+async function reveal(v){const b=$('reveal-'+v),p=$('pass-'+v);
+if(b.textContent==='HIDE'){p.value='';p.type='password';b.textContent='REVEAL';return;}
+try{const r=await fetch('api/settings/password?vendor='+encodeURIComponent(v),{cache:'no-store'});const j=await r.json();
+if(!r.ok){say(j.error);return;}p.type='text';p.value=j.password;b.textContent='HIDE';}catch(e){say(String(e));}}
+async function save(){const body={cam_nets:$('nets').value,vendors:{}};
+for(const v of V)body.vendors[v]={user:$('user-'+v).value,password:$('pass-'+v).value,clear:$('clear-'+v).checked};
+try{const r=await fetch('api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const j=await r.json();if(r.ok){fill(j);say('saved');}else say('not saved: '+j.error);}catch(e){say(String(e));}}
+loadSettings();</script></body></html>"""
 
 
-def status_page(settings: Settings, port: int) -> str:
+def status_page(port: int) -> str:
+    """The bridge's page. Settings are loaded by its script from api/settings, so
+    nothing about logins is rendered into the HTML itself."""
     esc = html.escape
-    creds = ''.join(
-        f'<tr><td class="dim">{esc(v)} login</td><td>'
-        + (f'{esc(u)} / set on the bridge' if p else 'sent by the page') + '</td></tr>'
-        for v, (u, p) in settings.creds.items())
+    vendors = [d.vendor for d in DRIVERS]
+    rows = ''.join(
+        f'<tr><td class="dim">{esc(v)} user</td><td><input id="user-{esc(v)}" size="28" spellcheck="false"></td></tr>'
+        f'<tr><td class="dim">{esc(v)} password</td><td><input id="pass-{esc(v)}" type="password" size="28" '
+        f'autocomplete="new-password"> <button id="reveal-{esc(v)}" onclick="reveal(\'{esc(v)}\')" disabled>REVEAL</button> '
+        f'<label><input type="checkbox" id="clear-{esc(v)}"> clear</label></td></tr>'
+        for v in vendors)
     return STATUS_PAGE % {
         'version': API_VERSION, 'port': port,
-        'nets': esc(', '.join(str(n) for n in settings.cam_nets) or 'any (CAM_NETS not set)'),
-        'creds': creds,
-        'vendors': ''.join(f'<option value="{esc(d.vendor)}">{esc(d.vendor)}</option>' for d in DRIVERS),
+        'vendor_names': esc(', '.join(vendors)),
+        'vendor_rows': rows,
+        'vendor_json': json.dumps(vendors),
+        'vendors': ''.join(f'<option value="{esc(v)}">{esc(v)}</option>' for v in vendors),
     }
 
 
@@ -288,7 +318,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == '/register_service':
             return self._json(200, REGISTER_SERVICE)
         if path in ('/', '/index.html'):
-            page = status_page(s, self.server.server_address[1]).encode()
+            page = status_page(self.server.server_address[1]).encode()
             return self._send(200, page, 'text/html; charset=utf-8')
         self._json(404, {'ok': False, 'error': 'not found'})
 

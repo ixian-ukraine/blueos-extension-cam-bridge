@@ -54,6 +54,11 @@ class HttpTest(unittest.TestCase):
         self.assertIn('<select', page)
         self.assertIn('value="dahua"', page)
         self.assertIn('value="uniview"', page)
+        self.assertIn('id="settings"', page)
+        for v in ('dahua', 'uniview'):
+            for el in ('user', 'pass', 'reveal', 'clear'):
+                self.assertIn(f'id="{el}-{v}"', page)
+        self.assertIn("fetch('api/settings", page)  # relative: works behind BlueOS paths
 
     def test_options_preflight_cors(self):
         code, headers, _ = self.call('/light', 'OPTIONS')
