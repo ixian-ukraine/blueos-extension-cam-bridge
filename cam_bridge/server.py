@@ -6,7 +6,6 @@ HTTP; the HTTP layer below only parses, routes and serialises.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import html
 import ipaddress
@@ -16,45 +15,17 @@ import socket
 import threading
 import time
 import urllib.parse
-from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Dict, List, Mapping, Tuple
+from typing import Tuple
 
 from .drivers import DRIVERS, Detector, by_name
 from .drivers.base import LIGHTS, MODES, CamError, LoginError
+from .settings import Settings, SettingsStore
 
 API_VERSION = 4
 GUARD_HOLD_S = 60.0
 MAX_BODY = 65536
 MAX_DRAIN = 1 << 20  # read (and drop) at most this much of an oversized body
-
-
-@dataclass
-class Settings:
-    listen: str = '127.0.0.1'
-    port: int = 8765
-    cam_nets: List = field(default_factory=list)              # ipaddress networks; empty = any host
-    creds: Dict[str, Tuple[str, str]] = field(default_factory=dict)  # vendor -> (user, password)
-
-
-def load_settings(argv: list, env: Mapping) -> Settings:
-    ap = argparse.ArgumentParser(prog='python3 -m cam_bridge',
-                                 description='Camera light bridge for the UGV streams pages.')
-    ap.add_argument('--listen', default=env.get('BRIDGE_LISTEN', '127.0.0.1'),
-                    help='address to bind (0.0.0.0 to serve the network)')
-    ap.add_argument('--port', type=int, default=int(env.get('BRIDGE_PORT', '8765')))
-    ap.add_argument('--cam-nets', default=env.get('CAM_NETS', ''),
-                    help='comma-separated subnets the bridge may contact; empty = any host')
-    a = ap.parse_args(argv)
-    try:
-        nets = [ipaddress.ip_network(n.strip(), strict=False) for n in a.cam_nets.split(',') if n.strip()]
-    except ValueError as e:
-        ap.error(f'--cam-nets / CAM_NETS: {e}')
-    creds = {}
-    for d in DRIVERS:
-        v = d.vendor.upper()
-        creds[d.vendor] = (env.get(f'{v}_USER') or 'admin', env.get(f'{v}_PASS') or '')
-    return Settings(listen=a.listen, port=a.port, cam_nets=nets, creds=creds)
 
 
 def cam_allowed(host: str, nets: list) -> bool:
@@ -202,12 +173,19 @@ STATUS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="vi
 <style>body{margin:0;padding:24px;background:#000;color:#62ff7f;font:14px "IBM Plex Mono",ui-monospace,monospace}
 h1{font-size:16px;letter-spacing:.12em;margin:0 0 14px}td{padding:2px 14px 2px 0}.dim{color:#3ccf58}
 input,button,select{font:inherit;color:#62ff7f;background:#000;border:1px solid #2a8a40;padding:6px 10px}
-button{cursor:pointer}pre{white-space:pre-wrap;color:#c8ffd2}</style></head><body>
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}pre{white-space:pre-wrap;color:#c8ffd2}
+h2{font-size:14px;letter-spacing:.12em;margin:22px 0 8px}.warn{color:#ffcf40}label{color:#3ccf58}</style></head><body>
 <h1>CAMERA BRIDGE v%(version)s</h1>
 <table><tr><td class="dim">port</td><td>%(port)s</td></tr>
-<tr><td class="dim">cameras allowed</td><td>%(nets)s</td></tr>
-%(creds)s</table>
+<tr><td class="dim">vendors</td><td>%(vendor_names)s</td></tr></table>
 <p class="dim">Page setting: Settings &rarr; Cameras &rarr; Bridge URL = http://{host}:%(port)s</p>
+<section id="settings"><h2>SETTINGS</h2>
+<p class="warn" id="settings-note"></p>
+<table><tr><td class="dim">camera networks</td><td><input id="nets" size="36" placeholder="empty = any host" spellcheck="false"></td></tr>
+%(vendor_rows)s</table>
+<p><button id="save" onclick="save()">SAVE</button></p>
+<pre id="settings-out"></pre></section>
+<h2>TEST</h2>
 <p>Read a camera (read only, nothing is switched):<br>
 <input id="cam" size="28" value="http://192.168.2.101">
 <select id="vendor"><option value="">auto</option>%(vendors)s</select>
@@ -216,26 +194,56 @@ button{cursor:pointer}pre{white-space:pre-wrap;color:#c8ffd2}</style></head><bod
 <script>async function go(light){const o=document.getElementById('out');o.textContent='...';
 const body={cam:document.getElementById('cam').value,light};const v=document.getElementById('vendor').value;if(v)body.vendor=v;
 try{const r=await fetch('light',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-o.textContent=JSON.stringify(await r.json(),null,2);}catch(e){o.textContent=String(e);}}</script></body></html>"""
+o.textContent=JSON.stringify(await r.json(),null,2);}catch(e){o.textContent=String(e);}}
+const V=%(vendor_json)s,$=id=>document.getElementById(id),say=t=>{$('settings-out').textContent=t;};
+function fill(s){$('nets').value=s.cam_nets.join(', ');
+for(const v of V){const x=s.vendors[v];if(!x)continue;$('user-'+v).value=x.user;const p=$('pass-'+v),b=$('reveal-'+v);
+p.value='';p.type='password';p.placeholder=x.password_set?'stored \u2014 leave empty to keep':'not set';
+b.textContent='REVEAL';b.disabled=!x.password_set;$('clear-'+v).checked=false;}
+let n=s.persisted?'':(s.persist_note||'Not saved to disk (no settings file): changes last until the bridge restarts.')+' ';
+if(s.load_error)n+='Settings file problem: '+s.load_error;$('settings-note').textContent=n;}
+async function loadSettings(){try{const r=await fetch('api/settings',{cache:'no-store'});fill(await r.json());}catch(e){say(String(e));}}
+async function reveal(v){const b=$('reveal-'+v),p=$('pass-'+v);
+if(b.textContent==='HIDE'){p.value='';p.type='password';b.textContent='REVEAL';return;}
+try{const r=await fetch('api/settings/password?vendor='+encodeURIComponent(v),{cache:'no-store'});const j=await r.json();
+if(!r.ok){say(j.error);return;}p.type='text';p.value=j.password;b.textContent='HIDE';}catch(e){say(String(e));}}
+async function save(){const body={cam_nets:$('nets').value,vendors:{}};
+for(const v of V)body.vendors[v]={user:$('user-'+v).value,password:$('pass-'+v).value,clear:$('clear-'+v).checked};
+try{const r=await fetch('api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+const j=await r.json();if(r.ok){fill(j);say('saved');}else say('not saved: '+j.error);}catch(e){say(String(e));}}
+loadSettings();</script></body></html>"""
 
 
-def status_page(settings: Settings, port: int) -> str:
+def status_page(port: int) -> str:
+    """The bridge's page. Settings are loaded by its script from api/settings, so
+    nothing about logins is rendered into the HTML itself."""
     esc = html.escape
-    creds = ''.join(
-        f'<tr><td class="dim">{esc(v)} login</td><td>'
-        + (f'{esc(u)} / set on the bridge' if p else 'sent by the page') + '</td></tr>'
-        for v, (u, p) in settings.creds.items())
+    vendors = [d.vendor for d in DRIVERS]
+    rows = ''.join(
+        f'<tr><td class="dim">{esc(v)} user</td><td><input id="user-{esc(v)}" size="28" spellcheck="false"></td></tr>'
+        f'<tr><td class="dim">{esc(v)} password</td><td><input id="pass-{esc(v)}" type="password" size="28" '
+        f'autocomplete="new-password"> <button id="reveal-{esc(v)}" onclick="reveal(\'{esc(v)}\')" disabled>REVEAL</button> '
+        f'<label><input type="checkbox" id="clear-{esc(v)}"> clear</label></td></tr>'
+        for v in vendors)
     return STATUS_PAGE % {
         'version': API_VERSION, 'port': port,
-        'nets': esc(', '.join(str(n) for n in settings.cam_nets) or 'any (CAM_NETS not set)'),
-        'creds': creds,
-        'vendors': ''.join(f'<option value="{esc(d.vendor)}">{esc(d.vendor)}</option>' for d in DRIVERS),
+        'vendor_names': esc(', '.join(vendors)),
+        'vendor_rows': rows,
+        'vendor_json': json.dumps(vendors),
+        'vendors': ''.join(f'<option value="{esc(v)}">{esc(v)}</option>' for v in vendors),
     }
 
 
+def _is_settings(path: str) -> bool:
+    return path == '/api/settings' or path.startswith('/api/settings/')
+
+
 class _Handler(BaseHTTPRequestHandler):
+    """CORS * for the pages' API (/light and friends). The settings API sends no
+    CORS headers at all, so only the bridge's own page can read or change
+    settings: another site open in an operator's browser cannot."""
     server_version = f'cam-bridge/{API_VERSION}'
-    settings: Settings
+    store: SettingsStore
     detector: Detector
     guard: LoginGuard
 
@@ -246,25 +254,62 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Private-Network', 'true')
         self.send_header('Access-Control-Max-Age', '600')
 
-    def _send(self, code: int, body: bytes, ctype: str):
+    def _send(self, code: int, body: bytes, ctype: str, cors: bool = True, extra=()):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
-        self._cors()
+        for k, v in extra:
+            self.send_header(k, v)
+        if cors:
+            self._cors()
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, code: int, obj: dict):
-        self._send(code, json.dumps(obj).encode(), 'application/json')
+    def _json(self, code: int, obj: dict, cors: bool = True, extra=()):
+        self._send(code, json.dumps(obj).encode(), 'application/json', cors, extra)
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self._cors()
+        if not _is_settings(self.path.split('?')[0]):
+            self._cors()
         self.end_headers()
+
+    def _get_settings(self, path: str):
+        if path == '/api/settings':
+            return self._json(200, self.store.public(), cors=False)
+        if path == '/api/settings/password':
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            vendor = (q.get('vendor') or [''])[0]
+            try:
+                pw = self.store.password(vendor)
+            except KeyError:
+                return self._json(404, {'ok': False, 'error': f'unknown vendor {vendor!r}'}, cors=False)
+            return self._json(200, {'password': pw}, cors=False, extra=[('Cache-Control', 'no-store')])
+        return self._json(404, {'ok': False, 'error': 'not found'}, cors=False)
+
+    def _post_settings(self, raw: bytes):
+        ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        if ctype != 'application/json':  # forces a CORS preflight, which this API never approves
+            return self._json(415, {'ok': False, 'error': 'Content-Type must be application/json'}, cors=False)
+        try:
+            patch = json.loads(raw or b'{}')
+        except ValueError:
+            return self._json(400, {'ok': False, 'error': 'request body must be JSON'}, cors=False)
+        try:
+            pub = self.store.update(patch)
+        except ValueError as e:
+            return self._json(400, {'ok': False, 'error': str(e)}, cors=False)
+        except OSError as e:
+            self.log_message('settings save failed: %s', e)
+            return self._json(500, {'ok': False, 'error': f'could not save settings: {e}'}, cors=False)
+        self.log_message('settings saved (networks: %s)', ', '.join(pub['cam_nets']) or 'any')
+        return self._json(200, dict(pub, ok=True), cors=False)
 
     def do_GET(self):
         path = self.path.split('?')[0]
-        s = self.settings
+        if _is_settings(path):
+            return self._get_settings(path)
+        s = self.store.current()
         if path == '/health':
             return self._json(200, {'ok': True, 'version': API_VERSION,
                                     'vendors': [d.vendor for d in DRIVERS],
@@ -273,7 +318,7 @@ class _Handler(BaseHTTPRequestHandler):
         if path == '/register_service':
             return self._json(200, REGISTER_SERVICE)
         if path in ('/', '/index.html'):
-            page = status_page(s, self.server.server_address[1]).encode()
+            page = status_page(self.server.server_address[1]).encode()
             return self._send(200, page, 'text/html; charset=utf-8')
         self._json(404, {'ok': False, 'error': 'not found'})
 
@@ -289,15 +334,17 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json(400, {'ok': False, 'error': f'request too large (max {MAX_BODY} bytes)'})
         raw = self.rfile.read(n)
+        if path == '/api/settings':
+            return self._post_settings(raw)
         if path != '/light':
-            return self._json(404, {'ok': False, 'error': 'not found'})
+            return self._json(404, {'ok': False, 'error': 'not found'}, cors=not _is_settings(path))
         try:
             req = json.loads(raw or b'{}')
         except ValueError:
             return self._json(400, {'ok': False, 'error': 'request body must be JSON'})
         t0 = time.monotonic()
         try:
-            code, body = handle_light(req, self.settings, self.detector, self.guard)
+            code, body = handle_light(req, self.store.current(), self.detector, self.guard)
         except Exception as e:  # keep serving whatever a driver does
             self.log_message('bug: %r', e)
             code, body = 500, {'ok': False, 'error': f'bridge error: {e}'}
@@ -313,6 +360,7 @@ class _Server(ThreadingHTTPServer):
     request_queue_size = 64  # pages refresh every camera at once; default backlog is 5 on older Pythons
 
 
-def make_server(settings: Settings) -> ThreadingHTTPServer:
-    handler = type('Handler', (_Handler,), {'settings': settings, 'detector': Detector(), 'guard': LoginGuard()})
-    return _Server((settings.listen, settings.port), handler)
+def make_server(store: SettingsStore) -> ThreadingHTTPServer:
+    s = store.current()
+    handler = type('Handler', (_Handler,), {'store': store, 'detector': Detector(), 'guard': LoginGuard()})
+    return _Server((s.listen, s.port), handler)

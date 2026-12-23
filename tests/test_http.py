@@ -5,14 +5,15 @@ import urllib.error
 import urllib.request
 from ipaddress import ip_network
 
-from cam_bridge.server import Settings, make_server
+from cam_bridge.server import make_server
+from cam_bridge.settings import Settings, SettingsStore
 from tests.fake_dahua import FakeDahua
 
 
 class HttpTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.srv = make_server(Settings(port=0, cam_nets=[ip_network('127.0.0.0/8')], creds={'dahua': ('admin', '')}))
+        cls.srv = make_server(SettingsStore(Settings(port=0, cam_nets=[ip_network('127.0.0.0/8')], creds={'dahua': ('admin', '')})))
         cls.url = f'http://127.0.0.1:{cls.srv.server_address[1]}'
         threading.Thread(target=cls.srv.serve_forever, kwargs={'poll_interval': 0.02}, daemon=True).start()
 
@@ -53,6 +54,11 @@ class HttpTest(unittest.TestCase):
         self.assertIn('<select', page)
         self.assertIn('value="dahua"', page)
         self.assertIn('value="uniview"', page)
+        self.assertIn('id="settings"', page)
+        for v in ('dahua', 'uniview'):
+            for el in ('user', 'pass', 'reveal', 'clear'):
+                self.assertIn(f'id="{el}-{v}"', page)
+        self.assertIn("fetch('api/settings", page)  # relative: works behind BlueOS paths
 
     def test_options_preflight_cors(self):
         code, headers, _ = self.call('/light', 'OPTIONS')

@@ -7,7 +7,8 @@ from unittest import mock
 
 from cam_bridge.drivers import Detector
 from cam_bridge.drivers.dahua import Dahua
-from cam_bridge.server import LoginGuard, Settings, camera_key, handle_light, load_settings
+from cam_bridge.server import LoginGuard, camera_key, handle_light
+from cam_bridge.settings import Settings, load_settings
 from tests.fake_dahua import FakeDahua, HtmlServer, closed_port_base
 from tests.fake_uniview import FakeUniview
 
