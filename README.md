@@ -100,14 +100,16 @@ Answer:
 - `daynight`: the active profile's colour mode, `color`, `auto` or `bw` (IR only
   helps in `bw`), or `null` when the camera doesn't say.
 - Dahua extras: `profiles` (mode per profile), `table` (config used).
+- IR only helps in black & white, so for **both vendors** switching IR also sets
+  Day/Night: `on` forces B&W, `auto` sets Day/Night to auto, `off` returns a B&W
+  forced by `on` to auto (a Day/Night set to colour by hand stays colour). White
+  light never touches Day/Night.
 - Dahua cameras run one illuminator at a time: switching a light on or to auto
-  turns the others off.
-- Uniview cameras light IR only in night (black & white) mode, so the bridge
-  sets both Smart Illumination and Day/Night: `on` = Smart Illumination on and
-  Day/Night forced to B&W; `auto` = Smart Illumination on and Day/Night auto;
-  `off` = Smart Illumination off (a B&W forced by `on` returns to auto). A
-  Uniview camera whose Day/Night is forced to colour reads as `off`, because IR
-  cannot fire. Tested on IPC2124LB-AF28K-A2 (IR only, so `white` reads `none`).
+  turns the others off. Day/Night is set in all three profiles (normal, day,
+  night), because the camera switches profiles by itself.
+- Uniview: IR is Smart Illumination plus Day/Night. A Uniview camera whose
+  Day/Night is forced to colour reads as `off`, because IR cannot fire. Tested on
+  IPC2124LB-AF28K-A2 (IR only, so `white` reads `none`).
 
 Errors are `{"ok": false, "error": "..."}` with status 400 (bad request), 403
 (camera outside `CAM_NETS`), 404, 502 (camera unreachable, unknown type, login

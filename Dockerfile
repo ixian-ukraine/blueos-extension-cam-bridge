@@ -2,7 +2,7 @@
 # Camera Bridge: IR / white-light control of the UGV IP cameras for the streams pages.
 FROM python:3.12-alpine
 
-LABEL version="1.2.0"
+LABEL version="1.3.0"
 LABEL org.opencontainers.image.source="https://github.com/ixian-ukraine/blueos-extension-cam-bridge"
 
 RUN apk add --no-cache su-exec

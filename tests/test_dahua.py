@@ -86,6 +86,62 @@ class DahuaDriverTest(unittest.TestCase):
         self.assertIn(('global.logout', None), self.cam.calls)
 
 
+class DahuaDayNightTest(unittest.TestCase):
+    """IR only helps in black & white, so IR on forces B&W, like Uniview."""
+
+    def setUp(self):
+        self.cam = FakeDahua().start()
+        self.addCleanup(self.cam.stop)
+
+    def dn(self, value=None):
+        vio = self.cam.tables['VideoInOptions'][0]
+        subs = [vio, vio['NormalOptions'], vio['NightOptions']]
+        if value is not None:
+            for s in subs:
+                s['DayNightColor'] = value
+        return [s['DayNightColor'] for s in subs]
+
+    def drv(self):
+        return Dahua(self.cam.base, 'admin', 'secret')
+
+    def test_ir_on_forces_bw_in_every_profile(self):
+        self.dn(1)
+        with self.drv() as d:
+            d.set('ir', 'on')
+            self.assertEqual(d.daynight(), 'bw')
+        self.assertEqual(self.dn(), [2, 2, 2])
+
+    def test_ir_auto_sets_daynight_auto(self):
+        self.dn(2)
+        with self.drv() as d:
+            d.set('ir', 'auto')
+        self.assertEqual(self.dn(), [1, 1, 1])
+
+    def test_ir_off_releases_forced_bw(self):
+        self.dn(2)
+        with self.drv() as d:
+            d.set('ir', 'off')
+        self.assertEqual(self.dn(), [1, 1, 1])
+
+    def test_ir_off_keeps_forced_colour(self):
+        self.dn(0)
+        with self.drv() as d:
+            d.set('ir', 'off')
+        self.assertEqual(self.dn(), [0, 0, 0])
+
+    def test_white_light_leaves_daynight(self):
+        self.dn(1)
+        with self.drv() as d:
+            d.set('white', 'on')
+        self.assertEqual(self.dn(), [1, 1, 1])
+
+    def test_unchanged_daynight_is_not_written(self):
+        self.dn(2)
+        with self.drv() as d:
+            d.set('ir', 'on')
+        self.assertNotIn(('configManager.setConfig', 'VideoInOptions'), self.cam.calls)
+
+
 class DahuaVariantsTest(unittest.TestCase):
     def test_lights_ir_only(self):
         with FakeDahua(ir_only_v2=True) as cam, Dahua(cam.base, 'admin', 'secret') as d:
