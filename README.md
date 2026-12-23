@@ -28,20 +28,34 @@ the vehicle, remove it first: both use port 8765.
 
 ## Settings
 
-In BlueOS, the extension's **Edit → Custom settings**, `"Env"` list:
+Open **Camera Bridge** in the BlueOS sidebar (or `http://<pi>:8765/`). Its
+**Settings** section has:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `CAM_NETS` | `192.168.2.0/24` | Comma-separated subnets the bridge may contact |
-| `DAHUA_USER` / `DAHUA_PASS` | `admin` / empty | Login for Dahua cameras |
-| `UNIVIEW_USER` / `UNIVIEW_PASS` | `admin` / empty | Login for Uniview cameras |
-| `BRIDGE_PORT` | `8765` | Port inside the container; keep it in step with the port binding |
+- **camera networks**: comma-separated subnets the bridge may contact (default
+  `192.168.2.0/24`; empty = any host).
+- **user / password per vendor** (Dahua, Uniview). The password field stays empty:
+  leave it empty to keep the stored password, type a new one to replace it, or tick
+  **clear** to remove it. **REVEAL** shows the stored password; **HIDE** masks it
+  again.
+
+**SAVE** applies the change to the next camera request, without a restart, and
+writes it to `/usr/blueos/extensions/cam-bridge/settings.json` on the Pi, so it
+survives restarts and extension updates.
 
 Set the password for every camera vendor on the UGV. When a vendor's password is
 set on the Pi, it replaces whatever the page sends. When it isn't, the page's
 single camera login is sent to every camera of that vendor. After a failed login
 the bridge leaves that camera alone for 60 s, so automatic page refreshes cannot
-lock the camera's account.
+lock the camera's account. Saving a new password lifts that pause at once.
+
+The page has no login of its own, the same as BlueOS: anyone who can reach the Pi
+can open it. Only the bridge's own page can read or change settings, though; other
+web pages open in an operator's browser cannot.
+
+Upgrading from 1.1.0 or older: logins and networks set in the extension's
+**Custom settings** `Env` (`DAHUA_PASS`, `CAM_NETS`, …) are taken over on the
+first start and written to the settings file on the first save. After that the
+file wins and the `Env` values are ignored.
 
 ## Check it
 
@@ -95,6 +109,16 @@ failed or paused, light missing) or 500 (bridge bug).
 
 Also: `GET /health`, `GET /register_service` (BlueOS sidebar entry).
 
+Settings API, used by the bridge's page. It sends no CORS headers, so other web
+pages cannot use it from a browser:
+
+- `GET /api/settings` → `{"cam_nets": [...], "vendors": {"dahua": {"user": "admin", "password_set": true}, ...}, "persisted": true, "load_error": null}` (no passwords).
+- `GET /api/settings/password?vendor=dahua` → `{"password": "..."}` (`Cache-Control: no-store`).
+- `POST /api/settings`, `Content-Type: application/json` required (else 415):
+  `{"cam_nets": "192.168.2.0/24", "vendors": {"dahua": {"user": "admin", "password": "new", "clear": false}}}`.
+  Fields left out are kept; an empty `password` keeps the stored one. 400 for bad
+  input, 500 if the file cannot be written (the old settings stay).
+
 ## Run on a laptop
 
 Python 3.8+, standard library only:
@@ -106,9 +130,11 @@ python3 -m cam_bridge                       # http://127.0.0.1:8765, any camera 
 python3 -m cam_bridge --listen 0.0.0.0 --cam-nets 192.168.2.0/24
 ```
 
-The same settings exist as options: `--listen`, `--port`, `--cam-nets`; logins
-come from the environment (`DAHUA_PASS=... python3 -m cam_bridge`). In the page,
-set **Settings → Cameras → Bridge URL** to `http://127.0.0.1:8765`.
+Options: `--listen`, `--port`, `--cam-nets`, `--settings-file`; logins come from
+the environment (`DAHUA_PASS=... python3 -m cam_bridge`). Without a settings file
+(`--settings-file` / `SETTINGS_FILE`), changes made on the bridge's page last until
+it stops. In the streams page, set **Settings → Cameras → Bridge URL** to
+`http://127.0.0.1:8765`.
 
 ## Adding a camera vendor
 
@@ -120,8 +146,8 @@ set **Settings → Cameras → Bridge URL** to `http://127.0.0.1:8765`.
    `<VENDOR>_USER` / `<VENDOR>_PASS` settings exist from then on.
 3. Add a fake camera under `tests/` built from exchanges captured on a real
    camera, and tests like `tests/test_dahua.py`.
-4. Add the vendor's variables to the `Env` list in the Dockerfile's
-   `permissions` label and to the settings table above.
+4. Nothing else: the settings page and the settings file pick the new vendor up
+   from `DRIVERS`.
 
 Tests: `python3 -m unittest discover -s tests -v`.
 
