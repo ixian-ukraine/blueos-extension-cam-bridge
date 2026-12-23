@@ -49,13 +49,19 @@ the bridge leaves that camera alone for 60 s, so automatic page refreshes cannot
 lock the camera's account. Saving a new password lifts that pause at once.
 
 The page has no login of its own, the same as BlueOS: anyone who can reach the Pi
-can open it. Only the bridge's own page can read or change settings, though; other
-web pages open in an operator's browser cannot.
+can open it. The settings API answers only the bridge's own page, so an ordinary
+web page open in an operator's browser cannot read or change settings. A targeted
+DNS-rebinding attack could still get through, the same exposure BlueOS itself has.
 
-Upgrading from 1.1.0 or older: logins and networks set in the extension's
-**Custom settings** `Env` (`DAHUA_PASS`, `CAM_NETS`, …) are taken over on the
-first start and written to the settings file on the first save. After that the
-file wins and the `Env` values are ignored.
+**Updating from 1.1.0 or older:** BlueOS's Update discards the extension's
+**Custom settings**, including the `Env` logins (`DAHUA_PASS`, `UNIVIEW_PASS`,
+`CAM_NETS`). Note them before updating, then open **Settings** on the bridge page,
+enter them and press **SAVE**. Until then the bridge uses the page's camera login.
+From 1.2.0 on, settings live in the file and survive updates.
+
+If the page says the settings folder **is not a mounted folder**, the extension
+is running without its `Binds` (for example after pasting old Custom settings):
+changes work but are lost when the container is recreated.
 
 ## Check it
 
@@ -109,10 +115,10 @@ failed or paused, light missing) or 500 (bridge bug).
 
 Also: `GET /health`, `GET /register_service` (BlueOS sidebar entry).
 
-Settings API, used by the bridge's page. It sends no CORS headers, so other web
-pages cannot use it from a browser:
+Settings API, used by the bridge's page. It sends no CORS headers, so ordinary
+web pages cannot use it from a browser:
 
-- `GET /api/settings` → `{"cam_nets": [...], "vendors": {"dahua": {"user": "admin", "password_set": true}, ...}, "persisted": true, "load_error": null}` (no passwords).
+- `GET /api/settings` → `{"cam_nets": [...], "vendors": {"dahua": {"user": "admin", "password_set": true}, ...}, "persisted": true, "persist_note": null, "load_error": null}` (no passwords).
 - `GET /api/settings/password?vendor=dahua` → `{"password": "..."}` (`Cache-Control: no-store`).
 - `POST /api/settings`, `Content-Type: application/json` required (else 415):
   `{"cam_nets": "192.168.2.0/24", "vendors": {"dahua": {"user": "admin", "password": "new", "clear": false}}}`.

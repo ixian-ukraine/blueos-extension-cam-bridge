@@ -63,6 +63,19 @@ class StoreTest(unittest.TestCase):
                 self.assertIn('settings.json', st.public()['load_error'])
                 self.assertEqual(self.read(), text)
 
+    def test_file_without_cam_nets_keeps_base(self):
+        self.write(json.dumps({'creds': {'dahua': {'user': 'u', 'password': 'p'}}}))
+        st = SettingsStore.load(base(self.path))
+        self.assertEqual(st.current().cam_nets, [ip_network('192.168.2.0/24')])  # not "any host"
+        self.assertEqual(st.current().creds['dahua'], ('u', 'p'))
+
+    def test_ephemeral_folder_is_not_reported_persisted(self):
+        st = SettingsStore.load(base(self.path, settings_ephemeral=True))
+        pub = st.public()
+        self.assertFalse(pub['persisted'])
+        self.assertIn('not a mounted folder', pub['persist_note'])
+        self.assertIsNone(SettingsStore.load(base(self.path)).public()['persist_note'])
+
     def test_unknown_vendor_in_file_ignored(self):
         self.write(json.dumps({'cam_nets': [], 'creds': {'acme': {'user': 'a', 'password': 'b'}}}))
         st = SettingsStore.load(base(self.path))
@@ -166,6 +179,10 @@ class StoreTest(unittest.TestCase):
 
 
 class LoadSettingsTest(unittest.TestCase):
+    def test_load_settings_reads_ephemeral_flag(self):
+        self.assertTrue(load_settings([], {'CAM_BRIDGE_SETTINGS_EPHEMERAL': '1'}).settings_ephemeral)
+        self.assertFalse(load_settings([], {}).settings_ephemeral)
+
     def test_load_settings_reads_settings_file_env(self):
         self.assertEqual(load_settings([], {'SETTINGS_FILE': '/x/s.json'}).settings_file, '/x/s.json')
         self.assertIsNone(load_settings([], {}).settings_file)

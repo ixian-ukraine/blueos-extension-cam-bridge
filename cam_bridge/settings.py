@@ -27,6 +27,7 @@ class Settings:
     cam_nets: List = field(default_factory=list)              # ipaddress networks; empty = any host
     creds: Dict[str, Tuple[str, str]] = field(default_factory=dict)  # vendor -> (user, password)
     settings_file: Optional[str] = None                       # None = edits stay in memory
+    settings_ephemeral: bool = False                          # file's folder is not a mount (entrypoint.sh)
 
 
 def parse_nets(value) -> list:
@@ -66,13 +67,15 @@ def load_settings(argv: list, env: Mapping) -> Settings:
     for d in DRIVERS:
         v = d.vendor.upper()
         creds[d.vendor] = (env.get(f'{v}_USER') or 'admin', env.get(f'{v}_PASS') or '')
-    return Settings(listen=a.listen, port=a.port, cam_nets=nets, creds=creds, settings_file=a.settings_file)
+    return Settings(listen=a.listen, port=a.port, cam_nets=nets, creds=creds, settings_file=a.settings_file,
+                    settings_ephemeral=env.get('CAM_BRIDGE_SETTINGS_EPHEMERAL') == '1')
 
 
 def _from_file(base: Settings, doc) -> Settings:
     if not isinstance(doc, dict):
         raise ValueError('not a JSON object')
-    nets = parse_nets(doc.get('cam_nets', []))
+    # A missing key keeps the start-up list: a trimmed file must never mean "any host".
+    nets = parse_nets(doc['cam_nets']) if 'cam_nets' in doc else base.cam_nets
     creds_doc = doc.get('creds', {})
     if not isinstance(creds_doc, dict):
         raise ValueError('creds must be an object')
@@ -116,9 +119,14 @@ class SettingsStore:
 
     def public(self) -> dict:
         s = self._current
+        note = None
+        if self.path and s.settings_ephemeral:
+            note = (f'{os.path.dirname(self.path)} is not a mounted folder: settings are lost when the '
+                    'container is recreated (check the extension\'s Binds)')
         return {'cam_nets': [str(n) for n in s.cam_nets],
                 'vendors': {v: {'user': u, 'password_set': bool(p)} for v, (u, p) in s.creds.items()},
-                'persisted': bool(self.path),
+                'persisted': bool(self.path) and not s.settings_ephemeral,
+                'persist_note': note,
                 'load_error': self.load_error}
 
     def password(self, vendor: str) -> str:

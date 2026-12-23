@@ -200,7 +200,7 @@ function fill(s){$('nets').value=s.cam_nets.join(', ');
 for(const v of V){const x=s.vendors[v];if(!x)continue;$('user-'+v).value=x.user;const p=$('pass-'+v),b=$('reveal-'+v);
 p.value='';p.type='password';p.placeholder=x.password_set?'stored \u2014 leave empty to keep':'not set';
 b.textContent='REVEAL';b.disabled=!x.password_set;$('clear-'+v).checked=false;}
-let n=s.persisted?'':'Not saved to disk (no settings file): changes last until the bridge restarts. ';
+let n=s.persisted?'':(s.persist_note||'Not saved to disk (no settings file): changes last until the bridge restarts.')+' ';
 if(s.load_error)n+='Settings file problem: '+s.load_error;$('settings-note').textContent=n;}
 async function loadSettings(){try{const r=await fetch('api/settings',{cache:'no-store'});fill(await r.json());}catch(e){say(String(e));}}
 async function reveal(v){const b=$('reveal-'+v),p=$('pass-'+v);
