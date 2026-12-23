@@ -6,6 +6,12 @@ off, but sends no CORS headers, which is why this bridge exists.
 
 Lights live in the Lighting_V2 config (newer firmware: one entry per LightType per
 profile) or the legacy Lighting config (IR only, one dict per profile).
+
+IR only helps in black & white, so IR also sets Day/Night (VideoInOptions
+DayNightColor, in the top-level, NormalOptions and NightOptions profiles, since the
+camera switches profiles by itself): on = B&W (2), auto = auto (1), off = a B&W
+forced by "on" goes back to auto. Same behaviour as the Uniview driver. White
+light never touches Day/Night.
 """
 from __future__ import annotations
 
@@ -22,6 +28,7 @@ MODE_TO_DAHUA = {'on': 'Manual', 'off': 'Off', 'auto': 'Auto'}
 DAHUA_TO_MODE = {v: k for k, v in MODE_TO_DAHUA.items()}
 LIGHT_TYPES = {'ir': 'InfraredLight', 'white': 'WhiteLight'}
 DAYNIGHT = {0: 'color', 1: 'auto', 2: 'bw'}  # VideoInOptions.DayNightColor
+DN_AUTO, DN_BW = 1, 2
 BRIGHTNESS_KEYS = ('MiddleLight', 'NearLight', 'FarLight')
 
 
@@ -182,7 +189,25 @@ class Dahua(Driver):
         self._call('configManager.setConfig', {'name': name, 'table': table, 'options': []})
         table = self._call('configManager.getConfig', {'name': name})['table']  # read back = real state
         self._lighting = (name, table)
+        if light == 'ir':
+            self._set_daynight(mode)
         return self._summary(name, table, light_type)
+
+    def _set_daynight(self, mode: str) -> None:
+        """Day/Night to match IR in every profile; written only when something changes."""
+        table = self._call('configManager.getConfig', {'name': 'VideoInOptions'})['table']
+        vio = table[0] if isinstance(table, list) else table
+        changed = False
+        for sub in (vio, vio.get('NormalOptions'), vio.get('NightOptions')):
+            if not isinstance(sub, dict) or 'DayNightColor' not in sub:
+                continue
+            cur = sub['DayNightColor']
+            new = {'on': DN_BW, 'auto': DN_AUTO}.get(mode, DN_AUTO if cur == DN_BW else cur)
+            if new != cur:
+                sub['DayNightColor'] = new
+                changed = True
+        if changed:
+            self._call('configManager.setConfig', {'name': 'VideoInOptions', 'table': table, 'options': []})
 
     def daynight(self) -> Optional[str]:
         """Day/night colour mode of the ACTIVE profile. VideoInMode picks the profile
