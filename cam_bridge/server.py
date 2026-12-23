@@ -20,7 +20,7 @@ from typing import Tuple
 
 from .drivers import DRIVERS, Detector, by_name
 from .drivers.base import LIGHTS, MODES, CamError, LoginError
-from .settings import Settings
+from .settings import Settings, SettingsStore
 
 API_VERSION = 4
 GUARD_HOLD_S = 60.0
@@ -204,9 +204,16 @@ def status_page(settings: Settings, port: int) -> str:
     }
 
 
+def _is_settings(path: str) -> bool:
+    return path == '/api/settings' or path.startswith('/api/settings/')
+
+
 class _Handler(BaseHTTPRequestHandler):
+    """CORS * for the pages' API (/light and friends). The settings API sends no
+    CORS headers at all, so only the bridge's own page can read or change
+    settings: another site open in an operator's browser cannot."""
     server_version = f'cam-bridge/{API_VERSION}'
-    settings: Settings
+    store: SettingsStore
     detector: Detector
     guard: LoginGuard
 
@@ -217,25 +224,62 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Private-Network', 'true')
         self.send_header('Access-Control-Max-Age', '600')
 
-    def _send(self, code: int, body: bytes, ctype: str):
+    def _send(self, code: int, body: bytes, ctype: str, cors: bool = True, extra=()):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
-        self._cors()
+        for k, v in extra:
+            self.send_header(k, v)
+        if cors:
+            self._cors()
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, code: int, obj: dict):
-        self._send(code, json.dumps(obj).encode(), 'application/json')
+    def _json(self, code: int, obj: dict, cors: bool = True, extra=()):
+        self._send(code, json.dumps(obj).encode(), 'application/json', cors, extra)
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self._cors()
+        if not _is_settings(self.path.split('?')[0]):
+            self._cors()
         self.end_headers()
+
+    def _get_settings(self, path: str):
+        if path == '/api/settings':
+            return self._json(200, self.store.public(), cors=False)
+        if path == '/api/settings/password':
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            vendor = (q.get('vendor') or [''])[0]
+            try:
+                pw = self.store.password(vendor)
+            except KeyError:
+                return self._json(404, {'ok': False, 'error': f'unknown vendor {vendor!r}'}, cors=False)
+            return self._json(200, {'password': pw}, cors=False, extra=[('Cache-Control', 'no-store')])
+        return self._json(404, {'ok': False, 'error': 'not found'}, cors=False)
+
+    def _post_settings(self, raw: bytes):
+        ctype = (self.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        if ctype != 'application/json':  # forces a CORS preflight, which this API never approves
+            return self._json(415, {'ok': False, 'error': 'Content-Type must be application/json'}, cors=False)
+        try:
+            patch = json.loads(raw or b'{}')
+        except ValueError:
+            return self._json(400, {'ok': False, 'error': 'request body must be JSON'}, cors=False)
+        try:
+            pub = self.store.update(patch)
+        except ValueError as e:
+            return self._json(400, {'ok': False, 'error': str(e)}, cors=False)
+        except OSError as e:
+            self.log_message('settings save failed: %s', e)
+            return self._json(500, {'ok': False, 'error': f'could not save settings: {e}'}, cors=False)
+        self.log_message('settings saved (networks: %s)', ', '.join(pub['cam_nets']) or 'any')
+        return self._json(200, dict(pub, ok=True), cors=False)
 
     def do_GET(self):
         path = self.path.split('?')[0]
-        s = self.settings
+        if _is_settings(path):
+            return self._get_settings(path)
+        s = self.store.current()
         if path == '/health':
             return self._json(200, {'ok': True, 'version': API_VERSION,
                                     'vendors': [d.vendor for d in DRIVERS],
@@ -260,15 +304,17 @@ class _Handler(BaseHTTPRequestHandler):
             self.close_connection = True
             return self._json(400, {'ok': False, 'error': f'request too large (max {MAX_BODY} bytes)'})
         raw = self.rfile.read(n)
+        if path == '/api/settings':
+            return self._post_settings(raw)
         if path != '/light':
-            return self._json(404, {'ok': False, 'error': 'not found'})
+            return self._json(404, {'ok': False, 'error': 'not found'}, cors=not _is_settings(path))
         try:
             req = json.loads(raw or b'{}')
         except ValueError:
             return self._json(400, {'ok': False, 'error': 'request body must be JSON'})
         t0 = time.monotonic()
         try:
-            code, body = handle_light(req, self.settings, self.detector, self.guard)
+            code, body = handle_light(req, self.store.current(), self.detector, self.guard)
         except Exception as e:  # keep serving whatever a driver does
             self.log_message('bug: %r', e)
             code, body = 500, {'ok': False, 'error': f'bridge error: {e}'}
@@ -284,6 +330,7 @@ class _Server(ThreadingHTTPServer):
     request_queue_size = 64  # pages refresh every camera at once; default backlog is 5 on older Pythons
 
 
-def make_server(settings: Settings) -> ThreadingHTTPServer:
-    handler = type('Handler', (_Handler,), {'settings': settings, 'detector': Detector(), 'guard': LoginGuard()})
-    return _Server((settings.listen, settings.port), handler)
+def make_server(store: SettingsStore) -> ThreadingHTTPServer:
+    s = store.current()
+    handler = type('Handler', (_Handler,), {'store': store, 'detector': Detector(), 'guard': LoginGuard()})
+    return _Server((s.listen, s.port), handler)
