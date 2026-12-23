@@ -1,5 +1,6 @@
 .git
 .github
+.catalog
 .superpowers
 tests
 **/__pycache__

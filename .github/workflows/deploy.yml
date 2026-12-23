@@ -1,0 +1,30 @@
+name: Publish BlueOS extension
+
+on:
+  push:
+    tags: ['[0-9]*', 'v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+
+  publish:
+    needs: test
+    uses: ixian-ukraine/blueos-extensions/.github/workflows/publish-extension.yml@main
+    with:
+      identifier: ixian-ukraine.cam-bridge
+      name: Camera Bridge
+      description: IR and white-light control for the UGV IP cameras (Dahua; more vendors through drivers), used by the UGV streams pages.
+      web-port: 8765

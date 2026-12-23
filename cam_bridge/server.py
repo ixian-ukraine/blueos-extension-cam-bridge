@@ -188,7 +188,7 @@ def handle_light(req: object, settings: Settings, detector: Detector, guard: Log
 
 REGISTER_SERVICE = {
     'name': 'Camera Bridge',
-    'description': 'IR and white-light control for UGV cameras (Dahua, Uniview), used by the UGV streams pages',
+    'description': 'IR and white-light control for the UGV IP cameras, used by the UGV streams pages',
     'icon': 'mdi-lightbulb-night-outline',
     'company': 'Ixian Ukraine',
     'version': str(API_VERSION),
