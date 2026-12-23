@@ -9,6 +9,7 @@ from cam_bridge.drivers import Detector
 from cam_bridge.drivers.dahua import Dahua
 from cam_bridge.server import LoginGuard, Settings, camera_key, handle_light, load_settings
 from tests.fake_dahua import FakeDahua, HtmlServer, closed_port_base
+from tests.fake_uniview import FakeUniview
 
 LOCAL = [ip_network('127.0.0.0/8')]
 
@@ -165,6 +166,17 @@ class LightTest(unittest.TestCase):
                 self.assertFalse(body['ok'])
                 self.assertTrue(body['error'])
 
+    def test_mixed_fleet_detects_each_vendor(self):
+        with FakeUniview(password='unv') as uv:
+            self.settings.creds = {'dahua': ('admin', 'secret'), 'uniview': ('admin', 'unv')}
+            code, body = self.light(cam=uv.base, mode='on')
+            self.assertEqual((code, body['vendor'], body['lights'], body['mode'], body['daynight']),
+                             (200, 'uniview', ['ir'], 'on', 'bw'), body)
+            code, body = self.light(cam=uv.base, light='white')
+            self.assertEqual((code, body['mode']), (200, 'none'))
+        code, body = self.light()
+        self.assertEqual((code, body['vendor']), (200, 'dahua'))
+
     def test_parallel_requests_same_camera(self):
         codes = []
 
@@ -183,7 +195,7 @@ class SettingsTest(unittest.TestCase):
         s = load_settings([], {'CAM_NETS': '192.168.2.0/24, 10.0.0.0/8', 'DAHUA_PASS': 'p', 'BRIDGE_PORT': '9000'})
         self.assertEqual(s.cam_nets, [ip_network('192.168.2.0/24'), ip_network('10.0.0.0/8')])
         self.assertEqual(s.creds['dahua'], ('admin', 'p'))
-        self.assertNotIn('uniview', s.creds)
+        self.assertEqual(s.creds['uniview'], ('admin', ''))
         self.assertEqual((s.listen, s.port), ('127.0.0.1', 9000))
 
     def test_load_settings_args_win_and_empty_nets(self):

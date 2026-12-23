@@ -2,7 +2,7 @@
 # Camera Bridge: IR / white-light control of the UGV IP cameras for the streams pages.
 FROM python:3.12-alpine
 
-LABEL version="1.0.0"
+LABEL version="1.1.0"
 LABEL org.opencontainers.image.source="https://github.com/ixian-ukraine/blueos-extension-cam-bridge"
 
 COPY cam_bridge /app/cam_bridge
@@ -40,6 +40,7 @@ LABEL type="device-integration"
 LABEL tags='[\
         "camera",\
         "dahua",\
+        "uniview",\
         "illuminator"\
     ]'
 LABEL readme='https://raw.githubusercontent.com/ixian-ukraine/blueos-extension-cam-bridge/{tag}/README.md'
