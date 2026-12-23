@@ -8,13 +8,16 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import ipaddress
+import json
 import math
 import socket
 import threading
 import time
 import urllib.parse
 from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List, Mapping, Tuple
 
 from .drivers import DRIVERS, Detector, by_name
@@ -22,6 +25,8 @@ from .drivers.base import LIGHTS, MODES, CamError, LoginError
 
 API_VERSION = 4
 GUARD_HOLD_S = 60.0
+MAX_BODY = 65536
+MAX_DRAIN = 1 << 20  # read (and drop) at most this much of an oversized body
 
 
 @dataclass
@@ -179,3 +184,132 @@ def handle_light(req: object, settings: Settings, detector: Detector, guard: Log
     body = dict(res)
     body.update(ok=True, vendor=drv.vendor, lights=lights, light=light, daynight=daynight)
     return 200, body
+
+
+REGISTER_SERVICE = {
+    'name': 'Camera Bridge',
+    'description': 'IR and white-light control for UGV cameras (Dahua, Uniview), used by the UGV streams pages',
+    'icon': 'mdi-lightbulb-night-outline',
+    'company': 'Ixian Ukraine',
+    'version': str(API_VERSION),
+    'webpage': '',
+    'api': '',
+    'works_in_relative_paths': True,
+}
+
+STATUS_PAGE = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera Bridge</title>
+<style>body{margin:0;padding:24px;background:#000;color:#62ff7f;font:14px "IBM Plex Mono",ui-monospace,monospace}
+h1{font-size:16px;letter-spacing:.12em;margin:0 0 14px}td{padding:2px 14px 2px 0}.dim{color:#3ccf58}
+input,button,select{font:inherit;color:#62ff7f;background:#000;border:1px solid #2a8a40;padding:6px 10px}
+button{cursor:pointer}pre{white-space:pre-wrap;color:#c8ffd2}</style></head><body>
+<h1>CAMERA BRIDGE v%(version)s</h1>
+<table><tr><td class="dim">port</td><td>%(port)s</td></tr>
+<tr><td class="dim">cameras allowed</td><td>%(nets)s</td></tr>
+%(creds)s</table>
+<p class="dim">Page setting: Settings &rarr; Cameras &rarr; Bridge URL = http://{host}:%(port)s</p>
+<p>Read a camera (read only, nothing is switched):<br>
+<input id="cam" size="28" value="http://192.168.2.101">
+<select id="vendor"><option value="">auto</option>%(vendors)s</select>
+<button onclick="go('ir')">READ IR</button> <button onclick="go('white')">READ WHITE</button></p>
+<pre id="out"></pre>
+<script>async function go(light){const o=document.getElementById('out');o.textContent='...';
+const body={cam:document.getElementById('cam').value,light};const v=document.getElementById('vendor').value;if(v)body.vendor=v;
+try{const r=await fetch('light',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+o.textContent=JSON.stringify(await r.json(),null,2);}catch(e){o.textContent=String(e);}}</script></body></html>"""
+
+
+def status_page(settings: Settings, port: int) -> str:
+    esc = html.escape
+    creds = ''.join(
+        f'<tr><td class="dim">{esc(v)} login</td><td>'
+        + (f'{esc(u)} / set on the bridge' if p else 'sent by the page') + '</td></tr>'
+        for v, (u, p) in settings.creds.items())
+    return STATUS_PAGE % {
+        'version': API_VERSION, 'port': port,
+        'nets': esc(', '.join(str(n) for n in settings.cam_nets) or 'any (CAM_NETS not set)'),
+        'creds': creds,
+        'vendors': ''.join(f'<option value="{esc(d.vendor)}">{esc(d.vendor)}</option>' for d in DRIVERS),
+    }
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server_version = f'cam-bridge/{API_VERSION}'
+    settings: Settings
+    detector: Detector
+    guard: LoginGuard
+
+    def _cors(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Access-Control-Allow-Private-Network', 'true')
+        self.send_header('Access-Control-Max-Age', '600')
+
+    def _send(self, code: int, body: bytes, ctype: str):
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, code: int, obj: dict):
+        self._send(code, json.dumps(obj).encode(), 'application/json')
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.end_headers()
+
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        s = self.settings
+        if path == '/health':
+            return self._json(200, {'ok': True, 'version': API_VERSION,
+                                    'vendors': [d.vendor for d in DRIVERS],
+                                    'cam_nets': [str(n) for n in s.cam_nets],
+                                    'creds_on_bridge': {v: bool(p) for v, (_, p) in s.creds.items()}})
+        if path == '/register_service':
+            return self._json(200, REGISTER_SERVICE)
+        if path in ('/', '/index.html'):
+            page = status_page(s, self.server.server_address[1]).encode()
+            return self._send(200, page, 'text/html; charset=utf-8')
+        self._json(404, {'ok': False, 'error': 'not found'})
+
+    def do_POST(self):
+        path = self.path.split('?')[0]
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            n = -1
+        if n < 0 or n > MAX_BODY:
+            if 0 < n <= MAX_DRAIN:
+                self.rfile.read(n)  # drain so the client sees the answer, not a reset
+            self.close_connection = True
+            return self._json(400, {'ok': False, 'error': f'request too large (max {MAX_BODY} bytes)'})
+        raw = self.rfile.read(n)
+        if path != '/light':
+            return self._json(404, {'ok': False, 'error': 'not found'})
+        try:
+            req = json.loads(raw or b'{}')
+        except ValueError:
+            return self._json(400, {'ok': False, 'error': 'request body must be JSON'})
+        t0 = time.monotonic()
+        try:
+            code, body = handle_light(req, self.settings, self.detector, self.guard)
+        except Exception as e:  # keep serving whatever a driver does
+            self.log_message('bug: %r', e)
+            code, body = 500, {'ok': False, 'error': f'bridge error: {e}'}
+        if isinstance(req, dict):
+            self.log_message('%s %s %s -> %s %s (%.0f ms)', req.get('cam'), str(req.get('light') or 'ir').upper(),
+                             req.get('mode') or 'read', code, body.get('mode') or body.get('error'),
+                             (time.monotonic() - t0) * 1000)
+        self._json(code, body)
+
+
+def make_server(settings: Settings) -> ThreadingHTTPServer:
+    handler = type('Handler', (_Handler,), {'settings': settings, 'detector': Detector(), 'guard': LoginGuard()})
+    srv = ThreadingHTTPServer((settings.listen, settings.port), handler)
+    srv.daemon_threads = True
+    return srv
